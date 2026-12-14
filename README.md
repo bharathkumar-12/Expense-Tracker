@@ -1,326 +1,118 @@
-# Expense Tracker 💰
+# Expense Tracker
 
-[![Netlify Status](https://img.shields.io/badge/Live-Netlify-00C7B7?logo=netlify&logoColor=white)](https://track-transactions.netlify.app/)
-[![Vue 3](https://img.shields.io/badge/Vue-3.3-4FC08D?logo=vue.js&logoColor=white)](https://vuejs.org)
-[![Vite](https://img.shields.io/badge/Vite-5.0-646CFF?logo=vite&logoColor=white)](https://vitejs.dev)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-38B2AC?logo=tailwind-css&logoColor=white)](https://tailwindcss.com)
+A personal expense tracker you can type into. Write `Lunch 250 yesterday` and it becomes a categorised, dated transaction. Budgets watch your pace through the month, and plain-language insights tell you what changed.
 
-A modern, feature-rich expense tracking application built with Vue 3, Vite, and Tailwind CSS. Track your income and expenses with an intuitive interface, real-time balance calculations, and beautiful data visualizations.
+Everything runs in the browser. There is no backend, no account and no API key; data lives in `localStorage` and can be exported as JSON or CSV.
 
-🔗 **Live Demo**: [https://track-transactions.netlify.app/](https://track-transactions.netlify.app/)
+**Live demo:** https://track-transactions.netlify.app/
 
-<img width="1600" height="1511" alt="screen" src="https://github.com/user-attachments/assets/446bfbec-bb62-48a7-93b5-dbf645040d1f" />
+![Overview in light theme](docs/screenshots/overview-light.png)
 
-## ✨ Features
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/overview-dark.png" alt="Overview in dark theme" /></td>
+    <td width="50%"><img src="docs/screenshots/budgets.png" alt="Budgets page with pace markers" /></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/transactions.png" alt="Transactions grouped by day with filters" /></td>
+    <td align="center"><img src="docs/screenshots/mobile.png" alt="Overview on a phone" width="260" /></td>
+  </tr>
+</table>
 
-### Core Functionality
+## What it does
 
-- **Transaction Management**: Add, view, and delete income/expense transactions
-- **Real-time Balance**: Automatic calculation of total balance, income, and expenses
-- **Transaction History**: Comprehensive list of all transactions with timestamps
-- **Recent Activity**: Quick view of the most recent transactions
-- **Local Storage**: Persist data across browser sessions
-- **Form Validation**: Client-side validation with FormKit
+- **Quick add.** A single input that understands amounts (`250`, `1,250.50`, `85k`, `2 lakh`), dates (`yesterday`, `5 dec`, `12/03`, `last friday`), income (`+85k salary`) and categories (`uber` → Transport). A live preview shows what it understood before anything is saved, and "Edit details" hands the draft to the full form.
+- **Spending pace.** A cumulative chart of the month against last month, with a projected month-end total.
+- **Budgets with a pace marker.** Per-category monthly limits. Each bar carries a tick for *where you usually are by today*, learned from your previous months, so a bill that is always paid on the 5th isn't flagged as a runaway.
+- **Suggested budgets.** One click proposes limits from your last three months, with a small cushion. Fixed costs like rent are left out.
+- **Insights.** Rule-based, so every line is explainable: categories over or heading over budget, savings rate, the biggest change from last month, upcoming recurring payments.
+- **Recurring payments.** Subscriptions and bills are detected from history (same note, ~monthly, stable amount) and shown under "Coming up".
+- **Transactions.** Search, type and category filters that live in the URL (shareable, reload-safe), grouped by day, edit and delete with **Undo** instead of confirm dialogs.
+- **Month browsing** with `?m=YYYY-MM` links, **light / dark / system** theme, INR / USD / EUR / GBP display.
+- **Your data stays yours.** JSON backup and restore, CSV export and import (flexible columns and date formats, duplicates skipped, skipped rows explained), and a one-click erase.
 
-### User Experience
+A fresh visit starts with six months of generated sample data so there is something to explore. A banner says so, and "Clear sample data" removes only the sample rows, leaving anything you added.
 
-- **Modern UI/UX**: Dark theme with gradient backgrounds and glassmorphism effects
-- **Responsive Design**: Fully responsive layout for mobile, tablet, and desktop
-- **Toast Notifications**: Instant feedback for user actions
-- **Font Awesome Icons**: Beautiful icons throughout the interface
-- **Smooth Animations**: Hover effects and transitions for better interactivity
+## Quick-add grammar
 
-### Technical Highlights
+| You type | It understands |
+| --- | --- |
+| `Coffee 180` | Expense, Dining & coffee, ₹180, today |
+| `Uber 340 yesterday` | Expense, Transport, ₹340, yesterday |
+| `+85k salary 1 dec` | Income, Salary, ₹85,000, 1 Dec |
+| `Rent 22,000 on 5th dec` | Expense, Rent & home, ₹22,000, 5 Dec |
+| `Dinner 1450 last friday` | Expense, Dining & coffee, ₹1,450, most recent Friday |
 
-- **Vue 3 Composition API**: Modern Vue development patterns
-- **Vite Build Tool**: Lightning-fast HMR and optimized builds
-- **Component Architecture**: Modular, reusable components
-- **FormKit Integration**: Advanced form handling with validation
-- **Tailwind CSS**: Utility-first styling with custom configurations
+Dates are day-first (`03/12` is 3 December). A year-less date in the future means last year. If no amount is found, nothing is added and the input says why. The parser is deterministic and offline; it lives in `src/lib/parser.js` and is covered by tests.
 
-## 🚀 Quick Start
+## How the numbers are computed
 
-### Prerequisites
+- **Money is stored as integer minor units** (paise or cents). Floats never touch a balance, so totals cannot drift.
+- **Month-end projection** is not a straight line, because rent is not a daily expense. For the month in progress it divides what you have spent by the share of a typical month that was normally spent by today (from the previous up to three months, per category). With less than two months of history it falls back to a straight line, and it declines to guess in the first week of the month.
+- **Budget status** is *over* at 100%, *watch* from 80% or when the projection exceeds the limit, otherwise *on track*.
+- **Recurring detection** needs at least three payments with the same normalised note, amounts within ±10% of the median and gaps of 24–38 days.
 
-- Node.js 16.x or higher
-- npm, pnpm, or yarn
+## Tech stack
 
-### Setup
+Vue 3 (Composition API, `<script setup>`), Pinia, Vue Router, Vite 7, Tailwind CSS 3, Vitest. Fonts (Geist) are self-hosted via Fontsource, so the app makes no third-party requests.
+
+Compared with the previous version, FormKit, FontAwesome, vue-toastification and the runtime-loaded Google Charts script were removed in favour of a small icon component, native `<dialog>`, an Undo toast and hand-written SVG charts. The production entry bundle is about 54 kB gzipped.
+
+## Getting started
+
+Requires Node.js 20.19+ or 22.12+ (a Vite 7 requirement).
 
 ```bash
-
-# Clone the repository
-
-git clone https://github.com/yourusername/expense-tracker.git
-cd expense-tracker
-
-# Install dependencies
-
 npm install
-```
-
-### Development
-
-Start the development server with hot-reload at `http://localhost:5173`:
-
-```bash
 npm run dev
 ```
 
-### Production Build
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Dev server with hot reload |
+| `npm run build` | Production build to `dist/` |
+| `npm run preview` | Serve the production build locally |
+| `npm test` | Unit tests (Vitest) |
+| `npm run lint` | ESLint |
 
-```bash
+### Deploying
 
-# Build for production
+It is a static site. Because it uses history-mode routing, the host must serve `index.html` for unknown paths so that reloading `/budgets` works. `public/_redirects` does this on Netlify; on other hosts add the equivalent rewrite.
 
-npm run build
-
-# Preview production build
-
-npm run preview
-```
-
-## 📁 Project Structure
-
-```
-expense-tracker/
-├── public/                    # Static assets
-
-├── src/
-│   ├── assets/
-│   │   └── style.css         # Global styles and Tailwind directives
-
-│   ├── components/
-│   │   ├── AddTransaction.vue      # Transaction form component
-
-│   │   ├── Balance.vue             # Total balance display
-
-│   │   ├── Footer.vue              # Footer component
-
-│   │   ├── Header.vue              # Header component
-
-│   │   ├── IncomeExpenseChart.vue  # Chart visualization
-
-│   │   ├── IncomeExpenses.vue      # Income/expense summary
-
-│   │   ├── RecentTransactionList.vue  # Recent transactions
-
-│   │   └── TransactionList.vue     # Full transaction list
-
-│   ├── App.vue               # Root component
-
-│   └── main.js               # Application entry point
-
-├── formkit.config.js         # FormKit configuration
-
-├── formkit.theme.mjs         # FormKit theme customization
-
-├── tailwind.config.js        # Tailwind CSS configuration
-
-└── vite.config.js            # Vite configuration
+## Project structure
 
 ```
-
-## 🛠️ Tech Stack
-
-### Frontend Framework
-
-- **[Vue 3](https://vuejs.org)** - Progressive JavaScript framework with Composition API
-- **[Vite](https://vitejs.dev)** - Next generation frontend tooling with instant HMR
-
-### Styling & UI
-
-- **[Tailwind CSS](https://tailwindcss.com)** - Utility-first CSS framework
-- **[Font Awesome](https://fontawesome.com)** - Icon library for consistent visual elements
-- **Custom Glassmorphism** - Modern UI design with backdrop blur effects
-
-### Form Management
-
-- **[FormKit](https://formkit.com)** - Vue form library with validation
-- **Custom Validation Rules** - Client-side form validation
-
-### User Feedback
-
-- **[Vue Toastification](https://vue-toastification.maronato.dev/)** - Beautiful toast notifications
-
-### Build Tools
-
-- **[PostCSS](https://postcss.org)** - CSS transformation
-- **[Autoprefixer](https://github.com/postcss/autoprefixer)** - Automatic vendor prefixing
-
-## 🎨 Component Overview
-
-### AddTransaction
-
-Form component for adding new income or expense transactions with validation.
-
-**Features:**
-- Text input for transaction name
-- Number input for amount
-- Select dropdown for transaction type (Income/Expense)
-- Real-time form validation
-- FormKit integration
-
-### Balance
-
-Displays the total balance calculated from all transactions.
-
-**Props:**
-- `total` - Calculated total balance (income - expenses)
-
-### TransactionList
-
-Complete list of all transactions with delete functionality.
-
-**Features:**
-- Chronological transaction display
-- Delete transaction capability
-- Income/expense differentiation
-- Formatted amounts and dates
-
-### RecentTransactionList
-
-Quick view of the most recent transactions for at-a-glance information.
-
-### IncomeExpenses
-
-Summary component showing total income and total expenses side by side.
-
-**Props:**
-- `income` - Total income amount
-- `expenses` - Total expense amount
-
-## 💾 Data Persistence
-
-The application uses browser's `localStorage` to persist transaction data across sessions. All transactions are automatically saved and retrieved on page load.
-
-## 🎯 Key Features Explained
-
-### Transaction Management
-
-- Add transactions with name, amount, and type
-- Automatically generates unique IDs and timestamps
-- Delete transactions with confirmation
-- Persists to localStorage
-
-### Real-time Calculations
-
-- Total Balance = Total Income - Total Expenses
-- Income and expenses are calculated in real-time
-- Updates immediately on transaction add/delete
-
-### Form Validation
-
-- Required field validation
-- Number type validation for amounts
-- Transaction type selection required
-- Custom error messages
-
-## 🚢 Deployment
-
-### Netlify (Current Deployment)
-
-The project is currently deployed on Netlify. To deploy your own version:
-
-1. Build the project:
-```bash
-npm run build
+src/
+  lib/          Pure logic, no Vue: money, dates, categories, parser, ledger maths,
+                recurring detection, insights, demo data, backup / CSV, storage
+  stores/       Pinia: ledger (transactions + budgets), settings (theme + currency)
+  composables/  useMonth (URL-synced month), toasts, confirm dialog, transaction dialog
+  components/   Small presentational pieces, including the SVG PaceChart
+  views/        Overview, Transactions, Budgets, Settings
+tests/          Vitest suites for the logic in src/lib
 ```
 
-2. Deploy the `dist/` folder to Netlify via:
-   - Drag and drop in Netlify dashboard
-   - Connect GitHub repository for automatic deployments
-   - Use Netlify CLI
+Almost all behaviour sits in `src/lib` as plain functions, which is why it is well covered by fast unit tests (73 at the time of writing): the parser, money and date helpers, ledger totals, pace projection, budgets, recurring detection, insights, and JSON / CSV import with its edge cases (formula injection in CSV cells, malformed files, bad records).
 
-### Other Hosting Options
+## Accessibility
 
-The built application can be deployed to any static hosting service:
-- **Vercel**: Import from GitHub and deploy automatically
-- **GitHub Pages**: Use `gh-pages` to deploy the `dist/` folder
-- **AWS S3**: Upload `dist/` folder to S3 bucket with static hosting
-- **Firebase Hosting**: Use Firebase CLI to deploy
+- Semantic landmarks, a skip link, and a visible focus ring on every control.
+- Native `<dialog>` for modals (focus trap, Escape, focus return), labelled form fields with inline errors announced as alerts.
+- Status is never colour alone: budget states carry an icon and a word, insights carry a hidden tone label, and income and expense amounts are signed.
+- Charts have text alternatives (a written summary of the pace chart; the six-month chart is a set of labelled buttons).
+- Respects `prefers-reduced-motion` and `prefers-color-scheme`; targets are at least 24 px.
+- Checked with axe-core (WCAG 2.1 A/AA) in both themes across every page, the add dialog and budget editing during development.
 
-## 🧪 Development Best Practices
+## Privacy and security
 
-- **Component Composition**: Small, focused components with single responsibilities
-- **Reactive Data**: Leveraging Vue 3's reactivity system with `ref` and `computed`
-- **Props & Events**: Proper parent-child communication patterns
-- **Local Storage**: Efficient data persistence without backend
-- **Utility-First CSS**: Tailwind for consistent and maintainable styling
-- **Form Handling**: FormKit for advanced form management
+- No network calls: no analytics, no CDN fonts, no API keys, nothing to leak. Anything stored is in your browser's `localStorage` under the `smart-expense:v2:` prefix.
+- Imported JSON and CSV are validated record by record; unexpected fields are dropped and amounts must be positive integers. CSV exports neutralise spreadsheet formula injection (`=`, `+`, `-`, `@`).
+- Vue's template escaping is the only rendering path for user text; there is no `v-html`.
 
-## 🔧 Configuration Files
+## Going further
 
-### tailwind.config.js
+The app is shaped so a backend could be added without rewriting it: persistence is isolated in `src/lib/storage.js` and the ledger store (`src/stores/ledger.js`), and all domain logic is already pure. Reasonable next steps would be syncing the store to an API, multi-currency with stored exchange rates, and split transactions.
 
-Custom Tailwind configuration with extended color palette and theme customization.
+## License
 
-### formkit.config.js
-
-FormKit configuration for form behavior and validation rules.
-
-### vite.config.js
-
-Vite configuration with path aliases and plugin setup.
-
-## 📈 Performance
-
-- **Fast Loading**: Vite's optimized build process ensures minimal bundle size
-- **Code Splitting**: Automatic code splitting for optimal loading
-- **Lazy Loading**: Components loaded on demand
-- **Efficient Updates**: Vue 3's reactivity system for minimal re-renders
-
-## 🤝 Contribute
-
-Contributions are welcome! To contribute:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## 🐛 Known Issues & Roadmap
-
-### Future Enhancements
-
-- [ ] Add data export functionality (CSV, JSON)
-- [ ] Implement transaction categories
-- [ ] Add filtering and sorting options
-- [ ] Create monthly/yearly reports
-- [ ] Add charts and data visualization
-- [ ] Implement transaction editing
-- [ ] Add search functionality
-- [ ] Dark/light theme toggle
-- [ ] Multi-currency support
-- [ ] Budget planning features
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🔗 Resources
-
-- [Vue 3 Documentation](https://vuejs.org/guide/introduction.html)
-- [Vite Documentation](https://vitejs.dev/guide/)
-- [Tailwind CSS Documentation](https://tailwindcss.com/docs)
-- [FormKit Documentation](https://formkit.com/getting-started/introduction)
-- [Font Awesome Icons](https://fontawesome.com/icons)
-
-## 💬 Support
-
-For questions, issues, or feedback:
-- Open an [issue](https://github.com/yourusername/expense-tracker/issues)
-- Check existing [discussions](https://github.com/yourusername/expense-tracker/discussions)
-
----
-
-**Built with ❤️ using Vue 3 and Modern Web Technologies**
-
----
-
-## Maintenance
-
-Last maintenance update: <!--LAST_UPDATED-->2026-06-12<!--/LAST_UPDATED-->
-<!-- changelog:2026-06-30 -->
-<!-- Maintenance pass: 2026-06-30 -->
+MIT. See [LICENSE](LICENSE).
